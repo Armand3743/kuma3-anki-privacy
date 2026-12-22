@@ -1601,7 +1601,7 @@ abstract class AbstractFlashcardViewer :
                 if (this is Reviewer) {
                     com.ichi2.anki.kuma3.privacy.ImagePrivacy.decorate(
                         rawContent,
-                        com.ichi2.anki.kuma3.privacy.ImagePrivacy.mode(this),
+                        this,
                     )
                 } else {
                     rawContent
