@@ -50,6 +50,10 @@ class ReviewerMenuView : LinearLayout {
         setupMenus()
     }
 
+    fun addImagePrivacy(onChanged: (com.ichi2.anki.kuma3.privacy.ImagePrivacy.Mode) -> Unit) {
+        com.ichi2.anki.kuma3.privacy.ImagePrivacy.addMenuItem(context, frontMenu, alwaysShow = true, onChanged = onChanged)
+    }
+
     fun clear() {
         frontMenu.clear()
         overflowMenu.clear()
