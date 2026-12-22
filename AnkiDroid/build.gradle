@@ -167,7 +167,9 @@ android {
         named('debug') {
             versionNameSuffix "-debug"
             debuggable true
-            applicationIdSuffix ".debug"
+            applicationIdSuffix ".privacy"
+            resValue "string", "app_name", "Kuma3 Privacy"
+            resValue "string", "kuma3_collection_folder", "Kuma3Privacy"
             splits.abi.universalApk = true // Build universal APK for debug always
             // Check Crash Reports page on developer wiki for info on ACRA testing
             // buildConfigField "String", "ACRA_URL", '"https://918f7f55-f238-436c-b34f-c8b5f1331fe5-bluemix.cloudant.com/acra-ankidroid/_design/acra-storage/_update/report"'
