@@ -129,10 +129,13 @@ class ReviewerFragment :
     private lateinit var tagsDialogFactory: TagsDialogFactory
 
     override fun onLoadInitialHtml(): String =
-        stdHtml(
-            context = requireContext(),
-            extraJsAssets = listOf("scripts/ankidroid-reviewer.js"),
-            nightMode = Themes.isNightTheme,
+        com.ichi2.anki.kuma3.privacy.ImagePrivacy.decorate(
+            stdHtml(
+                context = requireContext(),
+                extraJsAssets = listOf("scripts/ankidroid-reviewer.js"),
+                nightMode = Themes.isNightTheme,
+            ),
+            com.ichi2.anki.kuma3.privacy.ImagePrivacy.mode(requireContext()),
         )
 
     override fun onStart() {
@@ -439,6 +442,9 @@ class ReviewerFragment :
         binding.reviewerMenuView.apply {
             setup(lifecycle, viewModel)
             setOnMenuItemClickListener(this@ReviewerFragment)
+            addImagePrivacy { mode ->
+                webViewLayout.evaluateJavascript(com.ichi2.anki.kuma3.privacy.ImagePrivacy.modeScript(mode))
+            }
         }
     }
 
