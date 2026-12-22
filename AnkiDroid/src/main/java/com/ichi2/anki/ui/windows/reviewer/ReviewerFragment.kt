@@ -126,6 +126,13 @@ class ReviewerFragment :
             }
     }
 
+    private val privacyCoverPicker =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null && com.ichi2.anki.kuma3.privacy.ImagePrivacy.saveCover(requireContext(), uri)) {
+                if (view != null) webViewLayout.evaluateJavascript(com.ichi2.anki.kuma3.privacy.ImagePrivacy.modeScript(requireContext()))
+            }
+        }
+
     private lateinit var tagsDialogFactory: TagsDialogFactory
 
     override fun onLoadInitialHtml(): String =
@@ -135,7 +142,7 @@ class ReviewerFragment :
                 extraJsAssets = listOf("scripts/ankidroid-reviewer.js"),
                 nightMode = Themes.isNightTheme,
             ),
-            com.ichi2.anki.kuma3.privacy.ImagePrivacy.mode(requireContext()),
+            requireContext(),
         )
 
     override fun onStart() {
@@ -442,8 +449,8 @@ class ReviewerFragment :
         binding.reviewerMenuView.apply {
             setup(lifecycle, viewModel)
             setOnMenuItemClickListener(this@ReviewerFragment)
-            addImagePrivacy { mode ->
-                webViewLayout.evaluateJavascript(com.ichi2.anki.kuma3.privacy.ImagePrivacy.modeScript(mode))
+            addImagePrivacy(onPickCover = { privacyCoverPicker.launch("image/*") }) {
+                webViewLayout.evaluateJavascript(com.ichi2.anki.kuma3.privacy.ImagePrivacy.modeScript(requireContext()))
             }
         }
     }
