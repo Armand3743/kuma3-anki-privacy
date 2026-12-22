@@ -1,0 +1,89 @@
+name: Build Kuma3 Privacy APK
+on:
+  push:
+    branches: [rwkv-privacy]
+    paths:
+      - '.github/workflows/privacy-apk.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: kuma3-privacy-beta-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      ANDROID_ARCH: arm64
+      SKIP_ROBOLECTRIC: '1'
+      CARGO_BUILD_JOBS: '4'
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Anki-Android
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare build tools
+        shell: bash
+        run: |
+          set -euxo pipefail
+          df -h
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang cmake pkg-config libssl-dev unzip ninja-build
+          sdkmanager --licenses < <(yes) >/dev/null
+          sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" "ndk;29.0.14206865"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_RUSTFLAGS=--remap-path-prefix=$HOME=/build" >> "$GITHUB_ENV"
+          rustup toolchain install 1.97.1 --profile minimal --target aarch64-linux-android
+      - name: Build pinned Kuma3 backend
+        shell: bash
+        run: |
+          set -euxo pipefail
+          git init Anki-Android-Backend
+          git -C Anki-Android-Backend remote add origin https://github.com/Pedrubik2000/kuma3-anki-backend.git
+          git -C Anki-Android-Backend fetch --depth 1 origin ac0f11f6be320e583ba6f8fa4ac58906220db05f
+          git -C Anki-Android-Backend checkout --detach FETCH_HEAD
+          git -C Anki-Android-Backend submodule update --init --depth 1 anki
+          git -C Anki-Android-Backend/anki submodule update --init --depth 1 ftl/core-repo ftl/qt-repo
+          cd Anki-Android-Backend
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          bash anki/tools/install-n2
+          export PATH="$HOME/.cargo/bin:$PATH"
+          RELEASE=1 cargo run -p build_rust
+          ./gradlew --stop || true
+      - name: Compile ARM64 privacy APK
+        working-directory: Anki-Android
+        shell: bash
+        run: |
+          set -euxo pipefail
+          printf 'sdk.dir=%s\nlocal_backend=true\nenable_coverage=false\nenable_leak_canary=false\n' "$ANDROID_HOME" > local.properties
+          ./gradlew :AnkiDroid:assembleFullDebug -PabiFilter=arm64-v8a --max-workers=3 --no-parallel -Pkotlin.daemon.jvmargs=-Xmx2g
+          apk="$(find AnkiDroid/build/outputs/apk/full/debug -name '*arm64-v8a*.apk' -print -quit)"
+          test -n "$apk"
+          mkdir -p "$RUNNER_TEMP/privacy-release"
+          cp "$apk" "$RUNNER_TEMP/privacy-release/Kuma3-Privacy-v0.1.0-beta.1-arm64.apk"
+          cd "$RUNNER_TEMP/privacy-release"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose Kuma3-Privacy-v0.1.0-beta.1-arm64.apk
+          sha256sum Kuma3-Privacy-v0.1.0-beta.1-arm64.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kuma3-Privacy-arm64
+          path: ${{ runner.temp }}/privacy-release/*
+          if-no-files-found: error
+      - name: Publish first beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euxo pipefail
+          tag=v0.1.0-beta.1
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; not overwriting its APK or changing its tag."
+            exit 0
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Kuma3 Privacy v0.1.0 beta 1" --notes "First experimental ARM64 build, based on Kuma3 45-pre8. Reviewer image privacy: Off, Blur, Hide, custom local cover image, and tap to reveal. Separate app ID and collection folder. Debug-signed; not a replacement for the official Kuma3 APK, and future updates may require reinstalling if the signing key differs. Device behavior has not been validated. Sync and back up your collection before testing. Source and pinned backend are documented in PRIVACY.md." "$RUNNER_TEMP/privacy-release/"*
