@@ -29,6 +29,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
       - name: Prepare build tools
         shell: bash
         run: |
@@ -36,7 +39,6 @@ jobs:
           df -h
           sudo apt-get update
           sudo apt-get install -y build-essential clang cmake pkg-config libssl-dev unzip ninja-build
-          sdkmanager --licenses < <(yes) >/dev/null
           sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" "ndk;29.0.14206865"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
           echo "ANDROID_RUSTFLAGS=--remap-path-prefix=$HOME=/build" >> "$GITHUB_ENV"
