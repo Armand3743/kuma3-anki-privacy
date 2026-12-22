@@ -1385,6 +1385,9 @@ open class Reviewer :
         increaseHorizontalPaddingOfOverflowMenuIcons(menu)
         tintOverflowMenuIcons(menu, skipIf = { isFlagItem(it) })
 
+        com.ichi2.anki.kuma3.privacy.ImagePrivacy.addMenuItem(this, menu) { mode ->
+            webView?.evaluateJavascript(com.ichi2.anki.kuma3.privacy.ImagePrivacy.modeScript(mode), null)
+        }
         return super.onCreateOptionsMenu(menu)
     }
 
