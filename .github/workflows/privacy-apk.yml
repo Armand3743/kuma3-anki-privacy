@@ -57,7 +57,24 @@ jobs:
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
           bash anki/tools/install-n2
           export PATH="$HOME/.cargo/bin:$PATH"
-          RELEASE=1 cargo run -p build_rust
+          RUNNING_FROM_GRADLE=1 RELEASE=1 cargo run -p build_rust
+          retry_gradle() {
+            local log
+            log="$(mktemp)"
+            for attempt in 1 2 3 4; do
+              if "$@" 2>&1 | tee "$log"; then
+                rm -f "$log"
+                return 0
+              fi
+              if ! grep -Eq 'status code (429|500|502|503|504)|Too Many Requests|Read timed out|Connection reset' "$log" || [ "$attempt" -eq 4 ]; then
+                rm -f "$log"
+                return 1
+              fi
+              echo "Transient dependency download error; retrying Gradle after backoff"
+              sleep "$((attempt * 60))"
+            done
+          }
+          RUNNING_FROM_BUILD_SCRIPT=1 retry_gradle ./gradlew assembleRelease --max-workers=3 --no-parallel
           ./gradlew --stop || true
       - name: Compile ARM64 privacy APK
         working-directory: Anki-Android
@@ -65,7 +82,23 @@ jobs:
         run: |
           set -euxo pipefail
           printf 'sdk.dir=%s\nlocal_backend=true\nenable_coverage=false\nenable_leak_canary=false\n' "$ANDROID_HOME" > local.properties
-          ./gradlew :AnkiDroid:assembleFullDebug -PabiFilter=arm64-v8a --max-workers=3 --no-parallel -Pkotlin.daemon.jvmargs=-Xmx2g
+          retry_gradle() {
+            local log
+            log="$(mktemp)"
+            for attempt in 1 2 3 4; do
+              if "$@" 2>&1 | tee "$log"; then
+                rm -f "$log"
+                return 0
+              fi
+              if ! grep -Eq 'status code (429|500|502|503|504)|Too Many Requests|Read timed out|Connection reset' "$log" || [ "$attempt" -eq 4 ]; then
+                rm -f "$log"
+                return 1
+              fi
+              echo "Transient dependency download error; retrying Gradle after backoff"
+              sleep "$((attempt * 60))"
+            done
+          }
+          retry_gradle ./gradlew :AnkiDroid:assembleFullDebug -PabiFilter=arm64-v8a --max-workers=3 --no-parallel -Pkotlin.daemon.jvmargs=-Xmx2g
           apk="$(find AnkiDroid/build/outputs/apk/full/debug -name '*arm64-v8a*.apk' -print -quit)"
           test -n "$apk"
           mkdir -p "$RUNNER_TEMP/privacy-release"
